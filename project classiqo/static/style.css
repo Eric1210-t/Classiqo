@@ -1,0 +1,112 @@
+/* static/style.css
+   Purpose: large, child-friendly visuals + dramatic frog flip.
+   Uses hue rotation to recolor the same frog image for the green side.
+*/
+
+:root{
+  --bg:#f7fafb;
+  --card:#ffffff;
+  --text:#123;
+  --accent:#e11d48;   /* red */
+  --ok:#16a34a;       /* green */
+  --shadow:0 10px 30px rgba(0,0,0,.08);
+  --flip-duration: 2.2s; /* newly added */
+}
+
+*{ box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Inter,Arial,sans-serif;
+  display:flex; align-items:center; justify-content:center;
+}
+
+.wrap{ width:min(900px,92vw); text-align:center; }
+
+.app-title{ font-size:clamp(28px,5vw,44px); margin:10px 0 20px; }
+
+.card{
+  background:var(--card);
+  border-radius:16px;
+  padding:24px;
+  box-shadow:var(--shadow);
+  margin:0 auto 18px;
+}
+
+.row{ display:flex; gap:10px; align-items:center; justify-content:center; margin:10px 0; }
+.row label{ min-width:110px; font-weight:600; }
+.row input{
+  width:220px; padding:12px 14px; border-radius:10px; border:1px solid #d9dee5; outline:none;
+}
+
+.primary{
+  appearance:none; border:0; border-radius:12px;
+  padding:14px 18px; font-weight:700; background:var(--accent); color:#fff;
+  box-shadow:var(--shadow); cursor:pointer;
+}
+
+.error{ color:#b91c1c; margin:10px 0; }
+
+.frog-area{ margin-top:10px; }
+
+/* Bigger stage for the frog */
+.frog-card{
+  display:flex; align-items:center; justify-content:center;
+  height:min(80vh, 680px);       /* taller card */
+}
+
+/* Big, square frog with center flip axis */
+.frog{
+  position:relative;
+  width:min(92vw, 640px);        /* larger frog */
+  height:min(92vw, 640px);
+  will-change:transform;
+  transform-style:preserve-3d;
+  transition:transform var(--flip-duration) cubic-bezier(.2,.8,.2,1);
+  cursor:pointer;
+}
+.frog.is-green{ transform:rotateY(180deg); }
+
+/* Each face fills the square; 3D flip */
+.frog-face{
+  position:absolute; inset:0;
+  backface-visibility:hidden;
+  object-fit:contain; width:100%; height:100%;
+  filter: drop-shadow(0 12px 28px rgba(0,0,0,.18));
+}
+
+/* front = red */
+.frog-red{ transform:rotateY(0deg); }
+
+/* back = green (tinted via filter) */
+.frog-green{
+  transform:rotateY(180deg);
+  filter: hue-rotate(130deg) saturate(120%) brightness(0.92)
+          drop-shadow(0 12px 28px rgba(0,0,0,.18));
+}
+
+.hint{
+  margin-top:12px;
+  font-weight:600;
+  font-size:clamp(16px, 2.2vw, 22px);
+}
+.cooldown{
+  margin-top:12px;
+  font-size:clamp(18px, 2.6vw, 26px);
+  color:var(--ok);
+  font-weight:800;
+}
+
+/* Optional: smaller second line under hint */
+.hint-sub{
+  display:block;
+  font-size:0.85em;
+  opacity:0.85;
+  margin-top:4px;
+}
+
+/* Optional state colors for hint */
+.hint-ok{ color:#16a34a; }
+.hint-error{ color:#e11d48; }

@@ -1,0 +1,216 @@
+<!-- student.html assisted by gpt, not suitable for marking
+     Purpose: one-time name capture + kid-friendly frog "Help" button.
+     Talks to /help via FORM POST (first_name, last_name), matching server.py.
+     Caches name in localStorage; hides inputs after first submit.
+     Implements 30s client-side cool-down where frog flips green and auto-flips back.
+     Shows any ?error=... coming from server.py on screen.
+     Asset note: uses /static/img/frog-red.png (you can copy your provided frog there).
+     set COOLDOWN_MS = 10;（line 66) ext call in <span id="cd">01</span>s</div>(line53) for quick edge case testing
+-->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Call Teacher</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link href="/static/style.css" rel="stylesheet" />
+</head>
+<body>
+
+  <main class="wrap">
+    <h1 class="app-title">Need help? Tap Freddo!</h1>
+
+    <!-- server-side error passthrough -->
+    <div id="error" class="error" hidden></div>
+
+    <!-- One-time name capture -->
+    <section id="nameGate" class="card">
+      <h2>What's your name?</h2>
+      <form id="nameForm">
+        <div class="row">
+          <label>First name</label>
+          <input id="firstName" name="first_name" autocomplete="given-name" required maxlength="50"/>
+        </div>
+        <div class="row">
+          <label>Last name</label>
+          <input id="lastName" name="last_name" autocomplete="family-name" required maxlength="50"/>
+        </div>
+        <button class="primary" type="submit">Save my name</button>
+      </form>
+    </section>
+
+    <!-- Frog interaction area -->
+    <section id="frogArea" class="frog-area" hidden>
+      <div class="frog-card">
+        <div id="frog" class="frog">
+          <!-- Two faces of the same frog element; we tint the "green" side with CSS filter -->
+          <img class="frog-face frog-red" src="/static/img/frog-red.png" alt="Red toy frog (tap for help)">
+          <img class="frog-face frog-green" src="/static/img/frog-red.png" alt="Green toy frog (cooldown)">
+        </div>
+      </div>
+
+      <div class="hint" id="hint">Tap the frog to call the teacher</div>
+      <div class="cooldown" id="cooldown" hidden>Next call in <span id="cd">30</span>s</div>
+    </section>
+
+    <!-- Hidden form that POSTS to /help as application/x-www-form-urlencoded -->
+    <form id="helpForm" action="/help" method="POST" hidden>
+      <input type="hidden" name="first_name" id="hfFirst">
+      <input type="hidden" name="last_name"  id="hfLast">
+    </form>
+  </main>
+
+  <script>
+  document.addEventListener("DOMContentLoaded", () => {
+    // --- constants / keys ---
+    const COOLDOWN_MS = 30000.000;
+    const KEY_FIRST = "student_first_name";
+    const KEY_LAST  = "student_last_name";
+    const KEY_LAST_HELP_TS = "last_help_ts";
+
+    // --- DOM ---
+    const nameGate   = document.getElementById("nameGate");
+    const nameForm   = document.getElementById("nameForm");
+    const firstNameI = document.getElementById("firstName");
+    const lastNameI  = document.getElementById("lastName");
+    const errorBox   = document.getElementById("error");
+
+    const frogArea   = document.getElementById("frogArea");
+    const frog       = document.getElementById("frog");
+    const hint       = document.getElementById("hint");
+    const cooldownEl = document.getElementById("cooldown");
+    const cdNum      = document.getElementById("cd");
+
+    const helpForm   = document.getElementById("helpForm");
+    const hfFirst    = document.getElementById("hfFirst");
+    const hfLast     = document.getElementById("hfLast");
+
+    // --- helpers ---
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("error")) {
+      errorBox.textContent = qs.get("error");
+      errorBox.hidden = false;
+    }
+
+    function showFrogArea() { nameGate.hidden = true; frogArea.hidden = false; }
+    function showNameGate() { frogArea.hidden = true; nameGate.hidden = false; }
+    function now() { return Date.now(); }
+
+    function secondsLeft() {
+      const lastTs = Number(localStorage.getItem(KEY_LAST_HELP_TS) || 0);
+      const remain = COOLDOWN_MS - (now() - lastTs);
+      return Math.max(0, Math.ceil(remain / 1000));
+    }
+
+    let flipTimer = null, cdTimer = null;
+
+    function enterCooldown() {
+      const rem = secondsLeft();
+      if (rem <= 0) return exitCooldown();
+
+      // show "Message sent." during cooldown
+      hint.textContent = "Message sent.🙂";
+      hint.style.color = "#16a34a"
+      hint.hidden = false;
+
+      cooldownEl.hidden = false;        // keep the countdown visible
+      frog.classList.add("is-green");
+      cdNum.textContent = String(rem);
+
+      cdTimer = setInterval(() => {
+        const s = secondsLeft();
+        cdNum.textContent = String(s);
+        if (s <= 0) exitCooldown();
+      }, 1000);
+
+      flipTimer = setTimeout(exitCooldown, COOLDOWN_MS);
+    }
+
+    function exitCooldown() {
+      if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+      if (flipTimer) { clearTimeout(flipTimer); flipTimer = null; }
+
+      cooldownEl.hidden = true;
+
+      // restore the original prompt after cooldown
+      hint.textContent = "spammer will be logged out";
+      hint.style.color = "#e11d48"
+      hint.hidden = false;
+       
+
+      frog.classList.remove("is-green");
+    }
+
+    // --- show correct panel based on cached name ---
+    try {
+      const cachedFirst = localStorage.getItem(KEY_FIRST);
+      const cachedLast  = localStorage.getItem(KEY_LAST);
+      if (cachedFirst && cachedLast) {
+        firstNameI.value = cachedFirst;
+        lastNameI.value  = cachedLast;
+        showFrogArea();
+      } else {
+        showNameGate();
+      }
+    } catch (e) {
+      // if localStorage unavailable, fall back to name gate
+      showNameGate();
+    }
+
+    // --- save name ONCE (no navigation) ---
+    nameForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const fn = (firstNameI.value || "").trim();
+      const ln = (lastNameI.value || "").trim();
+      if (!fn || !ln) return;
+      try {
+        localStorage.setItem(KEY_FIRST, fn);
+        localStorage.setItem(KEY_LAST, ln);
+      } catch {}
+      showFrogArea();
+      // if already on cooldown (from a previous call), reflect it
+      if (secondsLeft() > 0) enterCooldown();
+    });
+
+    // reflect server-provided wait (if any) or existing cooldown
+    const waitFlag = qs.get("wait");
+    if (waitFlag === "True" || secondsLeft() > 0) {
+      // ensure we’re on the frog panel if the server says we’re waiting
+      try {
+        if (localStorage.getItem(KEY_FIRST) && localStorage.getItem(KEY_LAST)) {
+          showFrogArea();
+        }
+      } catch {}
+      enterCooldown();
+    }
+
+    // --- frog click: slow flip first, then submit form ---
+    frog.addEventListener("click", () => {
+      if (secondsLeft() > 0) return; // still cooling
+      let fn = "", ln = "";
+      try {
+        fn = (localStorage.getItem(KEY_FIRST) || "").trim();
+        ln = (localStorage.getItem(KEY_LAST) || "").trim();
+      } catch {}
+      if (!fn || !ln) { showNameGate(); return; }
+
+      // flip to green now (animation), show cooldown UI
+      frog.classList.add("is-green");
+      hint.hidden = true;
+      cooldownEl.hidden = false;
+
+      // record cooldown start immediately
+      try { localStorage.setItem(KEY_LAST_HELP_TS, String(now())); } catch {}
+
+      // fill hidden form for server (form-encoded)
+      hfFirst.value = fn;
+      hfLast.value  = ln;
+
+      // let the flip animate before we navigate away
+      setTimeout(() => { helpForm.submit(); }, 900);
+    });
+  });
+  </script>
+
+</body>
+</html>

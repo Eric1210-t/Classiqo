@@ -1,0 +1,7 @@
+[2026-01-20 17:49:37] App starting, queue created
+[2026-01-20 17:49:37] Flask app created
+[2026-01-20 17:49:37] Flask thread starting on 127.0.0.1:5000
+[2026-01-20 17:49:37] Flask thread started (daemon=True)
+[2026-01-20 17:49:37] Starting teacher UI on main thread
+[2026-01-20 17:49:49] ENQUEUED: Eric Chen — 0m:0s
+[2026-01-20 17:49:51] CLEARED: Eric Chen — 01s
